@@ -322,18 +322,22 @@ const getFranchiseList = async (req, res) => {
       .lean();
 
     const Transaction = require("../models/Transaction");
-    const enhancedFranchises = await Promise.all(
-      franchises.map(async (franchise) => {
-        const transactions = await Transaction.find({
-          franchiseId: franchise._id,
-          status: "paid",
-        })
-          .populate("packageId")
-          .lean();
-
-        const purchasedPackages = transactions
-          .filter((transaction) => transaction.packageId)
-          .map((transaction) => transaction.packageId);
+    // One query for every franchise on this page (was one query per franchise)
+    const paidTransactions = await Transaction.find({
+      franchiseId: { $in: franchises.map((franchise) => franchise._id) },
+      status: "paid",
+    })
+      .populate("packageId")
+      .lean();
+    const purchasedByFranchise = new Map();
+    for (const transaction of paidTransactions) {
+      if (!transaction.packageId) continue; // Only valid transactions with package
+      const key = String(transaction.franchiseId);
+      if (!purchasedByFranchise.has(key)) purchasedByFranchise.set(key, []);
+      purchasedByFranchise.get(key).push(transaction.packageId);
+    }
+    const enhancedFranchises = franchises.map((franchise) => {
+        const purchasedPackages = purchasedByFranchise.get(String(franchise._id)) || [];
 
         const allPackages = {
           assigned: franchise.assignedPackages || [],
@@ -346,8 +350,7 @@ const getFranchiseList = async (req, res) => {
           allPackages: allPackages,
           packageHistory: franchise.packageHistory || [],
         };
-      }),
-    );
+    });
 
     res.json(enhancedFranchises);
   } catch (error) {
@@ -416,16 +419,22 @@ const getAllFranchises = async (req, res) => {
 
     // Enhance each franchise with purchased packages information
     const Transaction = require("../models/Transaction");
-    const enhancedFranchises = await Promise.all(
-      franchises.map(async (franchise) => {
-        const transactions = await Transaction.find({
-          franchiseId: franchise._id,
-          status: "paid",
-        }).populate("packageId");
-
-        const purchasedPackages = transactions
-          .filter((transaction) => transaction.packageId) // Only valid transactions with package
-          .map((transaction) => transaction.packageId);
+    // One query for every franchise on this page (was one query per franchise)
+    const paidTransactions = await Transaction.find({
+      franchiseId: { $in: franchises.map((franchise) => franchise._id) },
+      status: "paid",
+    })
+      .populate("packageId")
+      .lean();
+    const purchasedByFranchise = new Map();
+    for (const transaction of paidTransactions) {
+      if (!transaction.packageId) continue; // Only valid transactions with package
+      const key = String(transaction.franchiseId);
+      if (!purchasedByFranchise.has(key)) purchasedByFranchise.set(key, []);
+      purchasedByFranchise.get(key).push(transaction.packageId);
+    }
+    const enhancedFranchises = franchises.map((franchise) => {
+        const purchasedPackages = purchasedByFranchise.get(String(franchise._id)) || [];
 
         // Combine assigned and purchased packages for the response
         const allPackages = {
@@ -440,8 +449,7 @@ const getAllFranchises = async (req, res) => {
           allPackages: allPackages,
           packageHistory: franchise.packageHistory || [],
         };
-      }),
-    );
+    });
     return res.status(200).json({
       total,
       page,

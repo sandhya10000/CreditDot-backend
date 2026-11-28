@@ -48,16 +48,10 @@ describe("matchPrefill", () => {
     expect(sameNames("  mr. karan   SAPRA ", "KARAN SAPRA")).toBe(true);
   });
 
-  it("does not match a different name", () => {
+  it("ignores the name: a different name still matches on mobile and PAN", () => {
     const result = matchPrefill({ name: "Rahul Sapra", mobile: "7678126262", pan: "OPQPS8271Q" }, profile);
-    expect(result.matched).toBe(false);
-    expect(result.nameMatch).toBe(false);
-    expect(result.reason).toMatch(/name/);
-  });
-
-  it("does not match a partial name", () => {
-    const result = matchPrefill({ name: "Karan", mobile: "7678126262", pan: "OPQPS8271Q" }, profile);
-    expect(result.matched).toBe(false);
+    expect(result.matched).toBe(true);
+    expect(result.reason).toBeNull();
   });
 
   it("does not match a PAN that is not on the record", () => {

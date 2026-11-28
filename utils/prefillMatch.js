@@ -47,8 +47,8 @@ const extractPrefillProfile = (body) => {
   };
 };
 
-// Compares what the partner entered with the prefill record.
-// All three must match for the customer to be accepted.
+// Compares the mobile and PAN the partner entered with the prefill record.
+// Both must match for the customer to be accepted. The name is not compared.
 const matchPrefill = ({ name, mobile, pan }, profile) => {
   if (!profile) {
     return { matched: false, nameMatch: false, mobileMatch: false, panMatch: false, reason: "No record found" };
@@ -59,13 +59,12 @@ const matchPrefill = ({ name, mobile, pan }, profile) => {
   const nameMatch = sameNames(name, profile.fullName);
 
   const mismatched = [
-    !nameMatch && "name",
     !mobileMatch && "mobile",
     !panMatch && "PAN",
   ].filter(Boolean);
 
   return {
-    matched: nameMatch && mobileMatch && panMatch,
+    matched: mobileMatch && panMatch,
     nameMatch,
     mobileMatch,
     panMatch,

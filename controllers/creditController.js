@@ -137,7 +137,7 @@ const getSurepassApiKeyValue = async () => {
 
 // Helper: is this bureau routed to IndiConnect CIBIL? (franchise-first cutover)
 const isIndiconnectCibilBureau = (bureau) =>
-  ["cibil", "cibil-ongrid", "cibil-surepass"].includes(bureau);
+  ["cibil-ongrid", "cibil-surepass"].includes(bureau);
 
 // IndiConnect credentials: DB Setting first, env fallback (same pattern as Surepass)
 const getIndiconnectValue = async (key, envKey) => {
@@ -631,6 +631,9 @@ const checkCreditScore = async (req, res) => {
 
     // 3. Fetch report from selected bureau
     try {
+      // Partner CIBIL now runs on Surepass (see the Surepass branch below).
+      // Finpass CIBIL is kept here for reference and is disabled:
+      /*
       if (normalizedBureau === "cibil") {
         // CIBIL via Finpass (replaces Digi for partner CIBIL)
         if (!pan) {
@@ -702,7 +705,8 @@ const checkCreditScore = async (req, res) => {
             error: null,
           });
         }
-      } else if (isIndiconnectCibilBureau(normalizedBureau)) {
+      } else */
+      if (isIndiconnectCibilBureau(normalizedBureau)) {
         // CIBIL via IndiConnect (cibil-surepass / cibil-ongrid)
         const cfg = await getIndiconnectCibilConfig();
 
@@ -918,7 +922,7 @@ const checkCreditScore = async (req, res) => {
       }
 
       // Equifax (Surepass) success envelope carrying a no-record / no-data message
-      if (normalizedBureau === "equifax") {
+      if (["equifax", "cibil"].includes(normalizedBureau)) {
         await blockPanOnNoRecord(
           pan,
           response.data?.message || response.data?.data?.message,
@@ -943,7 +947,7 @@ const checkCreditScore = async (req, res) => {
       const errorData = apiError?.response?.data;
 
       // Equifax (Surepass) error envelope carrying "No Data Found" / "No Record Found"
-      if (normalizedBureau === "equifax") {
+      if (["equifax", "cibil"].includes(normalizedBureau)) {
         await blockPanOnNoRecord(
           pan,
           errorData?.message || apiError.message,
@@ -1018,10 +1022,7 @@ const checkCreditScore = async (req, res) => {
 
     const indiconnectBureau = response.__indiconnectBureau || null;
 
-    if (normalizedBureau === "cibil") {
-      score = response.__finpass?.score ?? null;
-      reportUrl = response.__finpass?.reportUrl || null;
-    } else if (isIndiconnectCibilBureau(normalizedBureau)) {
+    if (isIndiconnectCibilBureau(normalizedBureau)) {
       const parsed =
         response.__indiconnect ||
         indiconnectClient.parseCibilResponse(response.data);
@@ -1121,7 +1122,8 @@ const checkCreditScore = async (req, res) => {
 
     // 8. Generate CIBIL PDF synchronously
     // Do NOT run the old setImmediate/background renderer as well.
-    const isFinpassCibil = normalizedBureau === "cibil";
+    // Finpass CIBIL is disabled; partner CIBIL comes from Surepass with its report link
+    const isFinpassCibil = false;
 
     if ((isIndiconnectCibil || isFinpassCibil) && !creditReport.localPath) {
       try {

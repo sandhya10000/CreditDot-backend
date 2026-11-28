@@ -24,7 +24,11 @@ const fetchPrefillByMobile = async (mobile) => {
       },
       timeout: 30000,
     },
-  );
+  ).catch((err) => {
+    console.log("[Finpass prefill] error:", err.response?.status, JSON.stringify(err.response?.data ?? err.message, null, 2));
+    throw err;
+  });
+  console.log("[Finpass prefill] response:", JSON.stringify(data, null, 2));
   return data;
 };
 
