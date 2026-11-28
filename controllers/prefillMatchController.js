@@ -6,15 +6,18 @@ const { extractPrefillProfile, matchPrefill } = require("../utils/prefillMatch")
 const LOCK_HOURS = 48;
 const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 
-const lockedMessage = (until) =>
-  `Mobile number and PAN are locked until ${new Date(until).toLocaleString("en-IN")} because the details did not match our records.`;
+// The partner only ever sees the generic result; lock details stay in the database
+const lockedMessage = () => "No Data Found";
 
-// Active lock for this mobile + PAN pair, or null
+// Active lock covering this mobile or this PAN, or null. A locked PAN stays blocked even
+// when a different mobile is entered, and a locked mobile stays blocked with any PAN.
 const findActivePrefillLock = (mobile, pan) =>
   MobilePanLock.findOne({
-    mobile: String(mobile).trim(),
-    pan: String(pan).toUpperCase().trim(),
     blockedUntil: { $gt: new Date() },
+    $or: [
+      { mobile: String(mobile).trim() },
+      { pan: String(pan).toUpperCase().trim() },
+    ],
   });
 
 // Runs in the background of the CIBIL form when mobile, name and PAN are filled in.

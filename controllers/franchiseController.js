@@ -356,6 +356,18 @@ const getFranchiseList = async (req, res) => {
 };
 
 // Get all franchises (admin only)
+// Plan filter from ?packageId=: a package id matches partners assigned that plan,
+// "none" matches partners with no plan. Anything else adds no condition.
+const planFilterFor = (value) => {
+  const packageId = String(value || "").trim();
+  if (!packageId) return null;
+  if (packageId === "none") return { assignedPackages: { $size: 0 } };
+  if (require("mongoose").Types.ObjectId.isValid(packageId)) {
+    return { assignedPackages: packageId };
+  }
+  return null;
+};
+
 const getAllFranchises = async (req, res) => {
   try {
     const page = Number(req.query.page) || 1;
@@ -386,6 +398,7 @@ const getAllFranchises = async (req, res) => {
       // "All" on the Active tab: every status except pending
       filter.kycStatus = { $ne: excludeStatus };
     }
+    Object.assign(filter, planFilterFor(req.query.packageId) || {});
 
     const franchises = await Franchise.find(filter)
       .populate(
@@ -1173,6 +1186,7 @@ const exportFranchisesCSV = async (req, res) => {
     } else if (excludeStatus) {
       filter.kycStatus = { $ne: excludeStatus };
     }
+    Object.assign(filter, planFilterFor(req.query.packageId) || {});
 
     // Set streaming CSV response headers
     const timestamp = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
